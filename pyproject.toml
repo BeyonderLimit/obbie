@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "obbie"
+version = "0.1.0"
+description = "Obbie — local-first, deterministic-first personal assistant for Linux"
+requires-python = ">=3.11"
+dependencies = [
+    "pydantic>=2.0",
+    "PyYAML>=6.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "pytest-asyncio"]
+
+[project.scripts]
+obbie = "main:main"
+
+[tool.setuptools]
+py-modules = ["main"]
+packages = [
+    "setup", "core", "handlers", "interfaces",
+    "intelligence", "memory", "scheduler", "monitoring", "proactive",
+    "services", "voice",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+log_cli = false

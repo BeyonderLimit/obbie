@@ -1,0 +1,49 @@
+# Clock: time, date, timers, reminders
+intents:
+  - id: clock.time
+    description: Read the current time or date
+    handler: handlers.clock.TimeHandler
+    permission_level: 0
+    patterns:
+      - pattern: "what(?:'?s| is)? the time|what time is it|current time|tell me the time"
+        weight: 2
+      - pattern: "what(?:'?s| is)? the date|what day is it|today'?s date|what day"
+        weight: 2
+  - id: clock.timer.create
+    description: Start a countdown timer
+    handler: handlers.clock.TimerCreateHandler
+    permission_level: 1
+    slots:
+      minutes: { type: int, min: 0, max: 525600 }
+      hours: { type: int, min: 0, max: 8760 }
+      seconds: { type: int, min: 0, max: 86400 }
+    patterns:
+      - pattern: "(?:set|start|create)(?: a| the)? timer(?: for)? (?P<hours>\\d+) ?hours?"
+        slots: [hours]
+      - pattern: "^(?:set|start|create)(?: a| the)? timer$"
+      - pattern: "(?:set|start|create)(?: a| the)? timer(?: for)? (?P<minutes>\\d+) ?min(?:ute)?s?"
+        slots: [minutes]
+      - pattern: "(?:set|start|create)(?: a| the)? timer(?: for)? (?P<seconds>\\d+) ?seconds?"
+        slots: [seconds]
+      - pattern: "timer (?P<minutes>\\d+) ?min(?:ute)?s?"
+        slots: [minutes]
+      - pattern: "in (?P<minutes>\\d+) ?min(?:ute)?s? (?:start|set) (?:a )?timer"
+        slots: [minutes]
+  - id: clock.reminder.create
+    description: Create a persistent reminder
+    handler: handlers.clock.ReminderCreateHandler
+    permission_level: 1
+    slots:
+      text: { type: text }
+      minutes: { type: int, min: 0, max: 525600 }
+      hours: { type: int, min: 0, max: 8760 }
+      seconds: { type: int, min: 0, max: 86400 }
+    patterns:
+      - pattern: "remind me(?: to| about)? (?P<text>.+?) in (?P<hours>\\d+) ?hours?"
+        slots: [hours, text]
+      - pattern: "remind me(?: to| about)? (?P<text>.+?) in (?P<minutes>\\d+) ?min(?:ute)?s?"
+        slots: [minutes, text]
+      - pattern: "remind me(?: to| about)? (?P<text>.+?) in (?P<seconds>\\d+) ?seconds?"
+        slots: [seconds, text]
+      - pattern: "set (?:a )?reminder(?: for)? (?P<text>.+?) in (?P<minutes>\\d+) ?min(?:ute)?s?"
+        slots: [minutes, text]

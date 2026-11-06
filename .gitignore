@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+data/
+*.egg-info/
+dist/
+build/
+hardware_report.json
+config/manifest.yaml

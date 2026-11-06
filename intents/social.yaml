@@ -1,0 +1,9 @@
+# Social: greetings and small talk (no side effects)
+intents:
+  - id: social.greeting
+    description: Respond to greetings
+    handler: handlers.system.HelpHandler
+    permission_level: 0
+    patterns:
+      - pattern: "^(?:hello|hi|hey|good morning|good evening)\\b"
+        weight: 2

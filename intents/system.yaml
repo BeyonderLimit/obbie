@@ -1,0 +1,16 @@
+# System: help and status. Exit/quit is handled by the engine, not an intent.
+intents:
+  - id: system.help
+    description: List available capabilities
+    handler: handlers.system.HelpHandler
+    permission_level: 0
+    patterns:
+      - pattern: "what can you do|help me|show (?:your )?capabilit|list commands|available commands|help$"
+        weight: 2
+  - id: system.status
+    description: Report Obbie runtime status
+    handler: handlers.system.StatusHandler
+    permission_level: 0
+    patterns:
+      - pattern: "\\bwhat(?:'?s| is)? your status\\b|\\bstatus(?: report)?$|\\bhow are you\\b"
+        weight: 2
