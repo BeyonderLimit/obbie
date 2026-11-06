@@ -19,8 +19,12 @@ def registry():
         "handlers.clock.TimeHandler": clock_handlers.TimeHandler,
         "handlers.clock.TimerCreateHandler": clock_handlers.TimerCreateHandler,
         "handlers.clock.ReminderCreateHandler": clock_handlers.ReminderCreateHandler,
+        "handlers.clock.ListScheduleHandler": clock_handlers.ListScheduleHandler,
         "handlers.system.HelpHandler": system_handlers.HelpHandler,
         "handlers.system.StatusHandler": system_handlers.StatusHandler,
+        "handlers.system.IdentityHandler": system_handlers.IdentityHandler,
+        "handlers.system.BriefHandler": system_handlers.BriefHandler,
+        "handlers.system.GreetingHandler": system_handlers.GreetingHandler,
     })
     return r
 

@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 import asyncio  # noqa: F401  (timer scheduling runs on the loop)
-from datetime import datetime
+import json
+from datetime import datetime, timezone
 from typing import Any
 
 from handlers.base import BaseHandler, failure, success
@@ -86,6 +87,43 @@ class ReminderCreateHandler(BaseHandler):
             data={"reminder_id": event["id"], "text": text,
                   "duration_seconds": seconds},
         )
+
+
+class ListScheduleHandler(BaseHandler):
+    """List upcoming timers and reminders from the persistent schedule."""
+    intent_id = "clock.schedule.list"
+    permission_level = 0
+
+    async def execute(self, slots: dict, context: dict) -> dict:
+        scheduler = context.get("scheduler")
+        if scheduler is None or scheduler.database is None:
+            return failure(self.intent_id, "scheduler unavailable")
+        rows = await scheduler.database.fetch_all(
+            "SELECT * FROM scheduled_events WHERE status='pending' "
+            "ORDER BY scheduled_at ASC LIMIT 20"
+        )
+        if not rows:
+            return success(
+                self.intent_id,
+                "No upcoming timers or reminders.",
+                data={"upcoming": []},
+            )
+        lines = [f"You have {len(rows)} pending item(s):"]
+        upcoming = []
+        for row in rows:
+            payload = json.loads(row["payload"] or "{}")
+            title = payload.get("text") or row["title"]
+            kind = "Timer" if row["event_type"] == "timer" else "Reminder"
+            due_utc = row["scheduled_at"].replace("T", " ")[:16]
+            try:
+                due_local = datetime.fromisoformat(row["scheduled_at"])
+                due = due_local.astimezone().strftime("%a %H:%M")
+            except (ValueError, TypeError):
+                due = due_utc
+            upcoming.append({"id": row["id"], "type": row["event_type"],
+                             "title": title, "scheduled_at": row["scheduled_at"]})
+            lines.append(f"  - {kind}: '{title}' due {due}")
+        return success(self.intent_id, "\n".join(lines), data={"upcoming": upcoming})
 
 
 def _human(seconds: int) -> str:

@@ -23,8 +23,12 @@ def _registry():
         "handlers.clock.TimeHandler": clock_handlers.TimeHandler,
         "handlers.clock.TimerCreateHandler": clock_handlers.TimerCreateHandler,
         "handlers.clock.ReminderCreateHandler": clock_handlers.ReminderCreateHandler,
+        "handlers.clock.ListScheduleHandler": clock_handlers.ListScheduleHandler,
         "handlers.system.HelpHandler": system_handlers.HelpHandler,
         "handlers.system.StatusHandler": system_handlers.StatusHandler,
+        "handlers.system.IdentityHandler": system_handlers.IdentityHandler,
+        "handlers.system.BriefHandler": system_handlers.BriefHandler,
+        "handlers.system.GreetingHandler": system_handlers.GreetingHandler,
     })
     return registry
 
@@ -92,6 +96,43 @@ async def test_route_timer_with_minutes():
     assert routed["confidence"] >= 0.85
     assert routed["slots"]["minutes"] == 10
     assert routed["source"] == "regex"
+
+
+@pytest.mark.parametrize("phrase, slot, value", [
+    ("set a timer for 10 minutes", "minutes", 10),
+    ("start a 5 minute timer", "minutes", 5),
+    ("add a 5 minute timer", "minutes", 5),
+    ("start timer for 5 minute", "minutes", 5),
+    ("set a 30 second timer", "seconds", 30),
+    ("start a 2 hour timer", "hours", 2),
+    ("timer for 5 minutes", "minutes", 5),
+    ("in 5 minutes start a timer", "minutes", 5),
+])
+async def test_route_timer_phrasings(phrase, slot, value):
+    router = IntentRouter(_registry(), StateManager())
+    routed = await router.route(phrase)
+    assert routed["intent"] == "clock.timer.create", phrase
+    assert routed["slots"][slot] == value, phrase
+    assert routed["confidence"] >= 0.85, phrase
+
+
+async def test_reminder_phrasings():
+    router = IntentRouter(_registry(), StateManager())
+    routed = await router.route("remind me to stretch in 5 seconds")
+    assert routed["intent"] == "clock.reminder.create"
+    assert routed["slots"]["seconds"] == 5
+    assert routed["slots"]["text"] == "stretch"
+
+
+@pytest.mark.parametrize("phrase", [
+    "list reminders", "do i have any upcoming events", "what is on the agenda",
+    "agenda", "anything scheduled", "show my timers",
+])
+async def test_schedule_list_phrasings_execute(phrase):
+    router = IntentRouter(_registry(), StateManager())
+    routed = await router.route(phrase)
+    assert routed["intent"] == "clock.schedule.list", phrase
+    assert routed["confidence"] >= 0.85
 
 
 async def test_route_start_timer_phrasing():

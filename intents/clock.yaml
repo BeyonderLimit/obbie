@@ -18,17 +18,30 @@ intents:
       hours: { type: int, min: 0, max: 8760 }
       seconds: { type: int, min: 0, max: 86400 }
     patterns:
-      - pattern: "(?:set|start|create)(?: a| the)? timer(?: for)? (?P<hours>\\d+) ?hours?"
+      # Verb first: "set/start/create/add a timer for 10 minutes"
+      - pattern: "(?:set|start|create|add)(?: (?:a|the))?(?: new)? ?timer(?: (?:for|of))? (?P<hours>\\d+) ?hours?"
         slots: [hours]
-      - pattern: "^(?:set|start|create)(?: a| the)? timer$"
-      - pattern: "(?:set|start|create)(?: a| the)? timer(?: for)? (?P<minutes>\\d+) ?min(?:ute)?s?"
+      - pattern: "(?:set|start|create|add)(?: (?:a|the))?(?: new)? ?timer(?: (?:for|of))? (?P<minutes>\\d+) ?min(?:ute)?s?"
         slots: [minutes]
-      - pattern: "(?:set|start|create)(?: a| the)? timer(?: for)? (?P<seconds>\\d+) ?seconds?"
+      - pattern: "(?:set|start|create|add)(?: (?:a|the))?(?: new)? ?timer(?: (?:for|of))? (?P<seconds>\\d+) ?seconds?"
         slots: [seconds]
-      - pattern: "timer (?P<minutes>\\d+) ?min(?:ute)?s?"
+      # Duration first: "start a 5 minute timer", "add a 30 second timer"
+      - pattern: "(?:set|start|create|add)(?: (?:a|the))?(?: new)? ?(?P<hours>\\d+) ?hours? ?(?:timer|countdown)"
+        slots: [hours]
+      - pattern: "(?:set|start|create|add)(?: (?:a|the))?(?: new)? ?(?P<minutes>\\d+) ?min(?:ute)?s? ?(?:timer|countdown)"
         slots: [minutes]
-      - pattern: "in (?P<minutes>\\d+) ?min(?:ute)?s? (?:start|set) (?:a )?timer"
+      - pattern: "(?:set|start|create|add)(?: (?:a|the))?(?: new)? ?(?P<seconds>\\d+) ?seconds? ?(?:timer|countdown)"
+        slots: [seconds]
+      # Reference-only mentions keep working: "timer for 5 minutes"
+      - pattern: "(?:a |the )?timer(?: for| of)? (?P<hours>\\d+) ?hours?"
+        slots: [hours]
+      - pattern: "(?:a |the )?timer(?: for| of)? (?P<minutes>\\d+) ?min(?:ute)?s?"
         slots: [minutes]
+      - pattern: "(?:a |the )?timer(?: for| of)? (?P<seconds>\\d+) ?seconds?"
+        slots: [seconds]
+      - pattern: "(?:in )?(?P<minutes>\\d+) ?min(?:ute)?s? (?:start|set|begin|create) (?:a )?timer"
+        slots: [minutes]
+      - pattern: "^(?:set|start|create|add)(?: a| the)? timer$"
   - id: clock.reminder.create
     description: Create a persistent reminder
     handler: handlers.clock.ReminderCreateHandler
@@ -39,11 +52,22 @@ intents:
       hours: { type: int, min: 0, max: 8760 }
       seconds: { type: int, min: 0, max: 86400 }
     patterns:
-      - pattern: "remind me(?: to| about)? (?P<text>.+?) in (?P<hours>\\d+) ?hours?"
+      - pattern: "remind me(?: to| about)? (?P<text>.+?) (?:in|after) (?P<hours>\\d+) ?hours?"
         slots: [hours, text]
-      - pattern: "remind me(?: to| about)? (?P<text>.+?) in (?P<minutes>\\d+) ?min(?:ute)?s?"
+      - pattern: "remind me(?: to| about)? (?P<text>.+?) (?:in|after) (?P<minutes>\\d+) ?min(?:ute)?s?"
         slots: [minutes, text]
-      - pattern: "remind me(?: to| about)? (?P<text>.+?) in (?P<seconds>\\d+) ?seconds?"
+      - pattern: "remind me(?: to| about)? (?P<text>.+?) (?:in|after) (?P<seconds>\\d+) ?seconds?"
         slots: [seconds, text]
-      - pattern: "set (?:a )?reminder(?: for)? (?P<text>.+?) in (?P<minutes>\\d+) ?min(?:ute)?s?"
+      - pattern: "set (?:a )?reminder(?: for)? (?P<text>.+?) (?:in|after) (?P<minutes>\\d+) ?min(?:ute)?s?"
         slots: [minutes, text]
+      - pattern: "remind me in (?P<minutes>\\d+) ?min(?:ute)?s? (?:to )?(?P<text>.*)"
+        slots: [minutes, text]
+      - pattern: "(?:new|add|create)(?: a| the)? reminder.{0,20}?(?P<text>\\S.*)"
+        slots: [text]
+  - id: clock.schedule.list
+    description: List upcoming timers and reminders
+    handler: handlers.clock.ListScheduleHandler
+    permission_level: 0
+    patterns:
+      - pattern: "list(?: my)? ?(?:reminders?|timers?|events?)|show(?: my)? ?(?:reminders?|timers?|events?)|what(?:'s| is) on (?:the|my) agenda|\\bagenda\\b|upcoming|do i have (?:any )?(?:upcoming )?(?:reminders?|events?|timers?|anything)|any (?:reminders?|events?|timers?)|anything scheduled"
+        weight: 2

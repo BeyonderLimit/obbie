@@ -1,4 +1,4 @@
-# System: help and status. Exit/quit is handled by the engine, not an intent.
+# System: help, identity, brief, status. Exit/quit is handled by the engine.
 intents:
   - id: system.help
     description: List available capabilities
@@ -6,6 +6,20 @@ intents:
     permission_level: 0
     patterns:
       - pattern: "what can you do|help me|show (?:your )?capabilit|list commands|available commands|help$"
+        weight: 2
+  - id: system.identity
+    description: Explain what Obbie is
+    handler: handlers.system.IdentityHandler
+    permission_level: 0
+    patterns:
+      - pattern: "who are you|what are you|tell me about yourself|what can i call you|your name|about you$"
+        weight: 2
+  - id: system.brief
+    description: A quick summary of state and upcoming events
+    handler: handlers.system.BriefHandler
+    permission_level: 0
+    patterns:
+      - pattern: "^/?brief|give me a brief|brief me|daily brief|summar(?:y|ize)? my day|what.?s new"
         weight: 2
   - id: system.status
     description: Report Obbie runtime status

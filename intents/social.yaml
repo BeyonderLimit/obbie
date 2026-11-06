@@ -1,9 +1,9 @@
-# Social: greetings and small talk (no side effects)
+# Social: greetings (engine answers before routing, but intent stays defined)
 intents:
   - id: social.greeting
-    description: Respond to greetings
-    handler: handlers.system.HelpHandler
+    description: Respond to greetings and farewells
+    handler: handlers.system.GreetingHandler
     permission_level: 0
     patterns:
-      - pattern: "^(?:hello|hi|hey|good morning|good evening)\\b"
+      - pattern: "^(?:hello|hi|hey|good morning|good evening|good afternoon)\\b"
         weight: 2

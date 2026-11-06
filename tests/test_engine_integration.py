@@ -84,6 +84,26 @@ async def test_exit_phrase_returns_shutdown(engine):
     assert result["intent"] == "system.shutdown"
 
 
+async def test_brief_reports_upcoming(engine):
+    await engine.process_input("set a timer for 1 seconds")
+    result = await engine.process_input("give me a brief")
+    assert result["success"]
+    assert "pending item" in result["message"] or "No upcoming" in result["message"]
+
+
+async def test_schedule_list(engine):
+    await engine.process_input("set a timer for 60 seconds")
+    result = await engine.process_input("list reminders")
+    assert result["success"]
+    assert "pending item" in result["message"]
+
+
+async def test_identity(engine):
+    result = await engine.process_input("who are you")
+    assert result["success"]
+    assert "Obbie" in result["message"]
+
+
 async def test_execution_history_written_after_success(engine):
     await engine.process_input("what time is it")
     rows = await engine.memory.fetch_all("SELECT * FROM execution_history")
