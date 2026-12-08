@@ -56,6 +56,7 @@ class ObbieEngine:
         self.memory = None  # memory subsystem (M5) attaches here
         self.semantic_router = None  # optional (M6)
         self.llm = None  # optional (M6)
+        self.voice = None  # optional (M7)
         self._pending_notifications: list[dict[str, Any]] = []
         self._started = False
 
@@ -133,6 +134,16 @@ class ObbieEngine:
             except Exception as exc:
                 log.warning("LLM adapter unavailable: %s", exc)
                 self.llm = None
+
+        # Optional voice (M7): text mode remains fully functional without audio.
+        if desired.get("voice", False) or getattr(self.settings.voice, "enabled", False):
+            try:
+                from voice.service import VoiceService
+
+                self.voice = VoiceService(self.settings)
+            except Exception as exc:
+                log.warning("Voice service unavailable: %s", exc)
+                self.voice = None
 
         await self.bus.start()
         # Surface proactive events (M5: notification delivery through the CLI)

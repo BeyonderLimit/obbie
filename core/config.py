@@ -74,6 +74,18 @@ class ProactiveConfig(BaseModel):
     quiet_hours: QuietHours = QuietHours()
 
 
+class VoiceConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = False
+    wake_word_enabled: bool = False
+    stt_engine: str = "whisper-cli"
+    tts_engine: str = "piper"
+    voice: str = "en_US-amy-low"
+    input_device: str | None = None
+    output_device: str | None = None
+
+
 class LoggingConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -95,6 +107,7 @@ class Settings(BaseModel):
     assistant: AssistantConfig = Field(default_factory=AssistantConfig)
     runtime: dict[str, Any] = Field(default_factory=dict)
     desired_features: dict[str, bool] = Field(default_factory=dict)
+    voice: VoiceConfig = Field(default_factory=VoiceConfig)
     llm: LLMConfig = Field(default_factory=LLMConfig)
     memory: MemoryConfig = Field(default_factory=MemoryConfig)
     proactive: ProactiveConfig = Field(default_factory=ProactiveConfig)
