@@ -42,6 +42,9 @@ You: ten minutes
   history, and scheduled events that recover after restart (memory/,
   scheduler/)
 - Persistent timers and reminders delivered as CLI notifications
+- Local laptop controls: display brightness (sysfs backlight / xrandr fallback)
+  and system volume (pactl / amixer fallback)
+- Local file search (read-only, no shell)
 
 ## Milestones
 
@@ -49,6 +52,24 @@ Implementation follows `Obbie-implementation.md` (M0–M9); architecture is in
 `Obbie-tech-spec.md`. Completed: M0–M5. Remaining: M6 (optional semantic
 routing + local LLM via `llama-cli`), M7 (Whisper.cpp/Piper voice), M8
 (proactive engine), M9 (packaging/release).
+
+## Optional system tools (laptop controls)
+
+Obbie's core does not require these, but laptop-control commands use them when
+available:
+
+- **Brightness:** Linux sysfs backlight (`/sys/class/backlight`) when present,
+  with an `xrandr` X11 software-brightness fallback. Installing `brightnessctl`
+  is also useful on laptops that expose a backlight device.
+- **Volume:** `pactl` (PulseAudio/PipeWire-Pulse) with `amixer` (`alsa-utils`)
+  as fallback. `pavucontrol` can be used as a GUI mixer alongside Obbie's CLI
+  volume commands.
+
+Example Debian/Ubuntu packages:
+
+```bash
+sudo apt install brightnessctl alsa-utils pulseaudio-utils pavucontrol
+```
 
 ## Tests
 

@@ -22,7 +22,7 @@ obbie = "main:main"
 py-modules = ["main"]
 packages = [
     "setup", "core", "handlers", "interfaces",
-    "intelligence", "memory", "scheduler", "monitoring", "proactive",
+    "intelligence", "llm", "memory", "scheduler", "monitoring", "proactive",
     "services", "voice",
 ]
 

@@ -1,0 +1,54 @@
+# Laptop hardware control intents.
+# Permission level 2 = reversible system change (spec §3.7).
+intents:
+  - id: laptop.display.set_brightness
+    description: Set display brightness to an explicit percentage
+    handler: handlers.laptop.BrightnessSetHandler
+    permission_level: 2
+    slots:
+      percent: { type: int, min: 0, max: 100 }
+      display: { type: text }
+    patterns:
+      - pattern: "(?:set|change|adjust) (?:the |my )?brightness to (?P<percent>\\d{1,3}|[a-z]+)(?:\\s*(?:percent|%))?$"
+        slots: [percent]
+      - pattern: "(?:set|change|adjust) (?:the |my )?(?P<display>\\S+) brightness to (?P<percent>\\d{1,3}|[a-z]+)(?:\\s*(?:percent|%))?$"
+        slots: [display, percent]
+      - pattern: "brightness to (?P<percent>\\d{1,3}|[a-z]+)(?:\\s*(?:percent|%))?$"
+        slots: [percent]
+      - pattern: "brightness (?P<percent>\\d{1,3}|[a-z]+)(?:\\s*(?:percent|%))?$"
+        slots: [percent]
+    negative_patterns:
+      # Commands are imperative; conditional/past/negated phrasings must not
+      # execute a brightness change.
+      - "(?:don'?t|do not|never) (?:set|change|adjust)|why (?:can '?t|did)|how (?:do|can|did)|did you|have you|can you|what did"
+    tests:
+      positive:
+        - "Set brightness to forty percent."
+        - "set the brightness to 50 percent"
+        - "set my laptop brightness to 30 percent"
+        - "brightness 20 percent"
+      negative:
+        - "Don't set brightness to forty percent."
+        - "How do I change brightness?"
+        - "Did you change the brightness?"
+        - "Why can't you set brightness?"
+  - id: laptop.display.get_brightness
+    description: Read the current display brightness
+    handler: handlers.laptop.BrightnessGetHandler
+    permission_level: 0
+    slots:
+      display: { type: text }
+    patterns:
+      - pattern: "(?:what(?:'s| is) the |current )?brightness(?: (?:level|percent(?:age)?))?\\??$"
+        weight: 2
+      - pattern: "how bright (?:is|are) (?:the|my) (?:screen|display|laptop)"
+        weight: 2
+    negative_patterns:
+      - "set|change|adjust|don'?t|how do i"
+    tests:
+      positive:
+        - "what's the brightness"
+        - "how bright is my screen"
+      negative:
+        - "set brightness to 50"
+        - "how do I change brightness"

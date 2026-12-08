@@ -134,6 +134,38 @@ Notification behavior you should observe:
 - Actions at permission level 3+ would prompt you with `[y/N]` before they
   run. Nothing in the base feature set is destructive.
 
+### Laptop controls (brightness & volume)
+
+Obbie can read/change display brightness and system volume with deterministic
+local commands:
+
+```text
+You: what is the brightness level
+Obbie: Brightness is 100 percent.
+
+You: change brightness to 50
+Obbie: Brightness set to 50 percent.
+
+You: what is the volume level
+Obbie: Volume is 65 percent.
+
+You: set volume to 30
+Obbie: Volume set to 30 percent.
+```
+
+These commands use system tools when available:
+- **Brightness:** Linux sysfs backlight (`/sys/class/backlight`) or `xrandr`
+  (X11 software brightness). `brightnessctl` is also useful for laptop
+  backlight control.
+- **Volume:** `pactl` (PulseAudio/PipeWire-Pulse) or `amixer` from
+  `alsa-utils`. `pavucontrol` can be used as a GUI mixer.
+
+Install optional packages on Debian/Ubuntu:
+
+```bash
+sudo apt install brightnessctl alsa-utils pulseaudio-utils pavucontrol
+```
+
 ---
 
 ## 5. Where your data lives
@@ -167,8 +199,9 @@ FTS5 search, and scheduler recovery.
 ## 7. What works now vs. later
 
 **Works today (no models needed):** text CLI, deterministic intent routing,
-timers/reminders with restart recovery, SQLite memory and search, permission
-gating, setup wizard and hardware report.
+timers/reminders with restart recovery, local file search, laptop brightness/
+volume controls, SQLite memory and search, permission gating, setup wizard and
+hardware report.
 
 **Optional, coming in later milestones:** offline speech (whisper.cpp),
 spoken replies (Piper), semantic routing, and a local LLM conversational

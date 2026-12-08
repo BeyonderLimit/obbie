@@ -1,0 +1,18 @@
+# File operations: local file search (read-only).
+intents:
+  - id: files.search
+    description: Find files by name or extension under a directory
+    handler: handlers.files.FileSearchHandler
+    permission_level: 0
+    slots:
+      pattern: { type: text, required: true }
+      path: { type: text }
+    patterns:
+      - pattern: "(?:find|locate|search for|look for) (?P<pattern>\\.[A-Za-z0-9]+|\\*\\.[A-Za-z0-9]+|[A-Za-z0-9_\\-.*?]+) files?(?: in (?P<path>.+))?$"
+        slots: [pattern, path]
+      - pattern: "(?:find|locate|search for|look for) (?P<pattern>\\.[A-Za-z0-9]+|\\*\\.[A-Za-z0-9]+|[A-Za-z0-9_\\-.*?]+)(?: in (?P<path>.+))?$"
+        slots: [pattern, path]
+      - pattern: "(?:find|locate|search for|look for) files? named (?P<pattern>\\S+)(?: in (?P<path>.+))?$"
+        slots: [pattern, path]
+      - pattern: "(?:find|locate|search for|look for) files? named (?P<pattern>\\S+)$"
+        slots: [pattern]

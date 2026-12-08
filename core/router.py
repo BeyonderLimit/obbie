@@ -36,7 +36,12 @@ _NUM_WORDS = {
 def normalize(text: str) -> str:
     text = text.strip().lower()
     text = re.sub(r"\s+", " ", text)
-    text = text.strip("!?.,;")
+    # Strip trailing sentence punctuation, but preserve a standalone '.' path
+    # (e.g. "find files in .").
+    if re.search(r"(?<=\s)\.$", text):
+        text = text[:-2] + " ."
+    else:
+        text = text.rstrip("!?.,;")
     return text
 
 
@@ -107,6 +112,9 @@ class IntentRouter:
         """Return all matching intents, best confidence first."""
         scored: list[dict[str, Any]] = []
         for definition in self.registry.get_all():
+            # Negative patterns veto matches (e.g. "don't set brightness…")
+            if any(neg.search(normalized_text) for neg in definition.negative_patterns):
+                continue
             for pattern, slot_names, weight in definition.patterns:
                 m = pattern.search(normalized_text)
                 if not m:
@@ -177,7 +185,7 @@ class IntentRouter:
         """Coerce common slot values (numbers, directions)."""
         out = {}
         for key, value in slots.items():
-            if isinstance(value, str) and (key.endswith(("seconds", "minutes", "hours", "amount", "number")) or key in ("n", "value")):
+            if isinstance(value, str) and (key.endswith(("seconds", "minutes", "hours", "amount", "number", "percent")) or key in ("n", "value")):
                 number = word_to_number(value)
                 out[key] = number if number is not None else value
             else:

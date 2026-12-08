@@ -15,15 +15,23 @@ HANDLERS = {
 
 def _registry():
     pytest.importorskip("yaml")
+    from handlers import audio as audio_handlers
     from handlers import clock as clock_handlers
+    from handlers import files as files_handlers
+    from handlers import laptop as laptop_handlers
     from handlers import system as system_handlers
 
     registry = IntentRegistry()
     registry.load("intents", {
+        "handlers.audio.VolumeGetHandler": audio_handlers.VolumeGetHandler,
+        "handlers.audio.VolumeSetHandler": audio_handlers.VolumeSetHandler,
         "handlers.clock.TimeHandler": clock_handlers.TimeHandler,
         "handlers.clock.TimerCreateHandler": clock_handlers.TimerCreateHandler,
         "handlers.clock.ReminderCreateHandler": clock_handlers.ReminderCreateHandler,
         "handlers.clock.ListScheduleHandler": clock_handlers.ListScheduleHandler,
+        "handlers.files.FileSearchHandler": files_handlers.FileSearchHandler,
+        "handlers.laptop.BrightnessSetHandler": laptop_handlers.BrightnessSetHandler,
+        "handlers.laptop.BrightnessGetHandler": laptop_handlers.BrightnessGetHandler,
         "handlers.system.HelpHandler": system_handlers.HelpHandler,
         "handlers.system.StatusHandler": system_handlers.StatusHandler,
         "handlers.system.IdentityHandler": system_handlers.IdentityHandler,
@@ -83,6 +91,55 @@ def test_word_to_number():
     assert word_to_number("ten") == 10
     assert word_to_number("5") == 5
     assert word_to_number("banana") is None
+
+
+def _yaml_declared_phrase_cases() -> list[tuple[str, str, bool]]:
+    """Every intent YAML file can declare its own positive/negative phrase
+    tests — this collects them so phrasing expectations live next to the
+    definitions they belong to."""
+    import yaml
+    from pathlib import Path
+
+    cases = []
+    for yml in sorted(Path("intents").glob("*.yaml")):
+        doc = yaml.safe_load(yml.read_text())
+        for entry in doc.get("intents", []):
+            tests = entry.get("tests") or {}
+            for phrase in tests.get("positive", []):
+                cases.append((entry["id"], phrase, True))
+            for phrase in tests.get("negative", []):
+                cases.append((entry["id"], phrase, False))
+    assert cases, "no declared phrase tests found across intents/*.yaml"
+    return cases
+
+
+def test_declared_phrase_tests_exist():
+    assert _yaml_declared_phrase_cases()
+
+
+async def test_declared_positive_phrases_route_to_their_intent():
+    for intent_id, phrase, is_positive in _yaml_declared_phrase_cases():
+        if not is_positive:
+            continue
+        router = IntentRouter(_registry(), StateManager())
+        routed = await router.route(normalize(phrase))
+        assert routed["intent"] == intent_id, f"'{phrase}' should route to {intent_id}"
+
+
+async def test_declared_negative_phrases_do_not_route_to_their_intent():
+    from core.exceptions import NoMatchError
+
+    for intent_id, phrase, is_positive in _yaml_declared_phrase_cases():
+        if is_positive:
+            continue
+        router = IntentRouter(_registry(), StateManager())
+        try:
+            routed = await router.route(normalize(phrase))
+            assert routed["intent"] != intent_id, (
+                f"'{phrase}' must NOT route to {intent_id}"
+            )
+        except NoMatchError:
+            pass  # also correct: nothing matched at all
 
 
 def test_normalize():

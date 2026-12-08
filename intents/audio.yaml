@@ -1,0 +1,28 @@
+# Laptop audio control intents.
+intents:
+  - id: laptop.audio.get_volume
+    description: Read the current system volume
+    handler: handlers.audio.VolumeGetHandler
+    permission_level: 0
+    patterns:
+      - pattern: "(?:what(?:'s| is) the |current )?volume(?: (?:level|percent(?:age)?))?\\??$"
+        weight: 2
+      - pattern: "how loud (?:is|are) (?:the|my) (?:volume|speakers?|audio)"
+        weight: 2
+    negative_patterns:
+      - "set|change|adjust|mute|unmute|turn|don'?t|how do i"
+  - id: laptop.audio.set_volume
+    description: Set system volume to an explicit percentage
+    handler: handlers.audio.VolumeSetHandler
+    permission_level: 2
+    slots:
+      percent: { type: int, min: 0, max: 100 }
+    patterns:
+      - pattern: "(?:set|change|adjust) (?:the |my )?volume to (?P<percent>\\d{1,3}|[a-z]+)(?:\\s*(?:percent|%))?$"
+        slots: [percent]
+      - pattern: "volume to (?P<percent>\\d{1,3}|[a-z]+)(?:\\s*(?:percent|%))?$"
+        slots: [percent]
+      - pattern: "volume (?P<percent>\\d{1,3}|[a-z]+)(?:\\s*(?:percent|%))?$"
+        slots: [percent]
+    negative_patterns:
+      - "(?:don'?t|do not|never) (?:set|change|adjust)|why (?:can '?t|did)|how (?:do|can|did)|did you|have you|can you|what did"

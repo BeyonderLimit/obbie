@@ -3,6 +3,7 @@ import asyncio
 
 import pytest
 
+from core.event_bus import EventBus
 from core.exceptions import IntentValidationError
 from core.intent_validator import IntentValidator
 from core.permission_manager import PermissionManager
@@ -10,16 +11,24 @@ from core.permission_manager import PermissionManager
 
 @pytest.fixture
 def registry():
+    from handlers import audio as audio_handlers
     from handlers import clock as clock_handlers
+    from handlers import files as files_handlers
+    from handlers import laptop as laptop_handlers
     from handlers import system as system_handlers
     from core.registry import IntentRegistry
 
     r = IntentRegistry()
     r.load("intents", {
+        "handlers.audio.VolumeGetHandler": audio_handlers.VolumeGetHandler,
+        "handlers.audio.VolumeSetHandler": audio_handlers.VolumeSetHandler,
         "handlers.clock.TimeHandler": clock_handlers.TimeHandler,
         "handlers.clock.TimerCreateHandler": clock_handlers.TimerCreateHandler,
         "handlers.clock.ReminderCreateHandler": clock_handlers.ReminderCreateHandler,
         "handlers.clock.ListScheduleHandler": clock_handlers.ListScheduleHandler,
+        "handlers.files.FileSearchHandler": files_handlers.FileSearchHandler,
+        "handlers.laptop.BrightnessSetHandler": laptop_handlers.BrightnessSetHandler,
+        "handlers.laptop.BrightnessGetHandler": laptop_handlers.BrightnessGetHandler,
         "handlers.system.HelpHandler": system_handlers.HelpHandler,
         "handlers.system.StatusHandler": system_handlers.StatusHandler,
         "handlers.system.IdentityHandler": system_handlers.IdentityHandler,

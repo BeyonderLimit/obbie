@@ -54,6 +54,8 @@ class ObbieEngine:
         self.execution: ExecutionManager | None = None
         self.scheduler = scheduler
         self.memory = None  # memory subsystem (M5) attaches here
+        self.semantic_router = None  # optional (M6)
+        self.llm = None  # optional (M6)
         self._pending_notifications: list[dict[str, Any]] = []
         self._started = False
 
@@ -81,14 +83,22 @@ class ObbieEngine:
                 hasattr(self.memory, "run"):
             self.scheduler.bind_database(self.memory)
 
+        from handlers import audio as audio_handlers
         from handlers import clock as clock_handlers
+        from handlers import files as files_handlers
+        from handlers import laptop as laptop_handlers
         from handlers import system as system_handlers
 
         handler_classes: dict[str, type] = {
+            "handlers.audio.VolumeGetHandler": audio_handlers.VolumeGetHandler,
+            "handlers.audio.VolumeSetHandler": audio_handlers.VolumeSetHandler,
             "handlers.clock.TimeHandler": clock_handlers.TimeHandler,
             "handlers.clock.TimerCreateHandler": clock_handlers.TimerCreateHandler,
             "handlers.clock.ReminderCreateHandler": clock_handlers.ReminderCreateHandler,
             "handlers.clock.ListScheduleHandler": clock_handlers.ListScheduleHandler,
+            "handlers.files.FileSearchHandler": files_handlers.FileSearchHandler,
+            "handlers.laptop.BrightnessSetHandler": laptop_handlers.BrightnessSetHandler,
+            "handlers.laptop.BrightnessGetHandler": laptop_handlers.BrightnessGetHandler,
             "handlers.system.HelpHandler": system_handlers.HelpHandler,
             "handlers.system.StatusHandler": system_handlers.StatusHandler,
             "handlers.system.IdentityHandler": system_handlers.IdentityHandler,
@@ -103,6 +113,27 @@ class ObbieEngine:
         self.execution = ExecutionManager(
             self.registry, IntentValidator(self.registry), self.permissions, self.bus
         )
+
+        # Optional intelligence (M6): deterministic routing remains primary.
+        desired = self.settings.desired_features or {}
+        if desired.get("semantic_routing", False):
+            try:
+                from intelligence.embedding_service import EmbeddingService
+                from intelligence.semantic_router import SemanticRouter
+
+                self.semantic_router = SemanticRouter(self.registry, EmbeddingService())
+            except Exception as exc:
+                log.warning("Semantic router unavailable: %s", exc)
+                self.semantic_router = None
+        if desired.get("llm", False):
+            try:
+                from llm.llama_adapter import LlamaAdapter
+
+                self.llm = LlamaAdapter(self.settings)
+            except Exception as exc:
+                log.warning("LLM adapter unavailable: %s", exc)
+                self.llm = None
+
         await self.bus.start()
         # Surface proactive events (M5: notification delivery through the CLI)
         for etype in (events.TIMER_EXPIRED, events.SCHEDULED_EVENT_DUE):
@@ -138,11 +169,13 @@ class ObbieEngine:
         try:
             routed = await self.router.route(text, self.conversation)
         except NoMatchError as exc:
-            if exc.candidates:
-                names = ", ".join(exc.candidates)
-                return {"success": False, "intent": None,
-                        "message": f"Did you mean one of: {names}?"}
-            return {"success": False, "intent": "NO_MATCH", "message": FALLBACK_MESSAGE}
+            routed = await self._fallback_route(text, exc)
+            if routed is None:
+                if exc.candidates:
+                    names = ", ".join(exc.candidates)
+                    return {"success": False, "intent": None,
+                            "message": f"Did you mean one of: {names}?"}
+                return {"success": False, "intent": "NO_MATCH", "message": FALLBACK_MESSAGE}
 
         intent_id = routed["intent"]
         slots = routed.get("slots", {})
@@ -154,26 +187,35 @@ class ObbieEngine:
                     "message": "That intent is not available right now."}
 
         if routed.get("requires_clarification"):
-            # 0.60–0.84: ask for missing context instead of executing blindly
+            # 0.60–0.84: ask for missing context instead of executing blindly.
             required = [n for n, c in (definition.slots or {}).items() if c.get("required")]
-            missing = [n for n in required if not slots.get(n)] or [
-                n for n in (definition.slots or {}) if not slots.get(n)
-            ]
-            self.state.set_pending(intent_id, missing)
-            prompt = (
-                f"For how long? ({', '.join(missing)})" if missing
-                else "I'm not sure what you mean — could you be more specific?"
-            )
-            await self.bus.publish(events.make_event(
-                events.CLARIFICATION_REQUIRED, "engine",
-                {"intent": intent_id, "missing_slots": missing},
-            ))
-            return {
-                "success": True,
-                "intent": intent_id,
-                "message": prompt,
-                "data": {"candidates": routed.get("candidates", [])},
-            }
+            missing_required = [n for n in required if not slots.get(n)]
+            if missing_required:
+                missing = missing_required
+            elif required:
+                # All required slots are present; optional-slot gaps should not block.
+                missing = []
+            else:
+                # No required slots declared: fall back to asking for any missing slot.
+                missing = [n for n in (definition.slots or {}) if not slots.get(n)]
+
+            if missing:
+                self.state.set_pending(intent_id, missing)
+                if set(missing) & {"minutes", "hours", "seconds"}:
+                    prompt = f"For how long? ({', '.join(missing)})"
+                else:
+                    prompt = f"I need a bit more info: {', '.join(missing)}."
+                await self.bus.publish(events.make_event(
+                    events.CLARIFICATION_REQUIRED, "engine",
+                    {"intent": intent_id, "missing_slots": missing},
+                ))
+                return {
+                    "success": True,
+                    "intent": intent_id,
+                    "message": prompt,
+                    "data": {"candidates": routed.get("candidates", [])},
+                }
+            # No blocking missing slots — proceed with execution.
 
         # Missing required slots? Ask for them and remember the pending intent.
         missing = [
@@ -187,10 +229,14 @@ class ObbieEngine:
                 events.CLARIFICATION_REQUIRED, "engine",
                 {"intent": intent_id, "missing_slots": missing},
             ))
+            if set(missing) & {"minutes", "hours", "seconds"}:
+                prompt = f"For how long? ({', '.join(missing)})"
+            else:
+                prompt = f"I need a bit more info: {', '.join(missing)}."
             return {
                 "success": True,
                 "intent": intent_id,
-                "message": f"For how long? ({', '.join(missing)})",
+                "message": prompt,
                 "data": {"missing_slots": missing},
             }
 
@@ -216,6 +262,76 @@ class ObbieEngine:
                 if pending["intent_id"] == intent_id:
                     self.state.clear_pending()
         return result
+
+    async def _fallback_route(self, text: str, exc: NoMatchError) -> dict[str, Any] | None:
+        """Optional M6 fallback: semantic routing, then LLM classification.
+
+        Returns a routed dict compatible with the deterministic pipeline, or None.
+        Never executes handlers; any selected intent still passes validation and
+        permission checks in process_input/ExecutionManager.
+        """
+        # 1) Semantic routing (optional, lazy)
+        if self.semantic_router is not None:
+            try:
+                matches = await self.semantic_router.route(text, top_k=3)
+            except Exception as e:
+                log.warning("Semantic routing failed: %s", e)
+                matches = []
+            if matches:
+                best = matches[0]
+                second = matches[1].confidence if len(matches) > 1 else 0.0
+                # Conservative thresholds; semantic scores are approximate.
+                if best.confidence >= 0.80 and (best.confidence - second) >= 0.05:
+                    return {
+                        "intent": best.intent,
+                        "confidence": best.confidence,
+                        "slots": {},
+                        "source": "semantic",
+                        "requires_confirmation": self.registry.get(best.intent).confirmation_required,
+                    }
+                if best.confidence >= 0.68:
+                    return {
+                        "intent": best.intent,
+                        "confidence": best.confidence,
+                        "slots": {},
+                        "source": "semantic",
+                        "requires_clarification": True,
+                        "candidates": [m.intent for m in matches if m.confidence >= 0.55],
+                    }
+
+        # 2) LLM classification (optional, subprocess, validated JSON)
+        if self.llm is not None:
+            try:
+                allowed = [{"id": d.intent_id, "description": d.description}
+                           for d in self.registry.get_all()]
+                result = await self.llm.classify_intent(text, allowed)
+            except Exception as e:
+                log.warning("LLM fallback failed: %s", e)
+                result = None
+            if result and result.get("intent"):
+                intent_id = result["intent"]
+                if intent_id in {d.intent_id for d in self.registry.get_all()}:
+                    confidence = float(result.get("confidence", 0.0))
+                    slots = result.get("slots", {}) if isinstance(result.get("slots"), dict) else {}
+                    needs_clarification = bool(result.get("needs_clarification"))
+                    if confidence >= 0.75 and not needs_clarification:
+                        return {
+                            "intent": intent_id,
+                            "confidence": confidence,
+                            "slots": slots,
+                            "source": "llm",
+                            "requires_confirmation": self.registry.get(intent_id).confirmation_required,
+                        }
+                    if confidence >= 0.55:
+                        return {
+                            "intent": intent_id,
+                            "confidence": confidence,
+                            "slots": slots,
+                            "source": "llm",
+                            "requires_clarification": True,
+                            "candidates": [intent_id],
+                        }
+        return None
 
     async def _queue_notification(self, event: dict) -> None:
         payload = event.get("payload", {})

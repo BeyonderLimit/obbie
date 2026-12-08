@@ -26,7 +26,8 @@ class IntentDefinition:
     intent_id: str
     description: str = ""
     permission_level: int = 0
-    patterns: list[re.Pattern] = field(default_factory=list)
+    patterns: list[tuple[re.Pattern, list[str], int]] = field(default_factory=list)
+    negative_patterns: list[re.Pattern] = field(default_factory=list)
     slots: dict[str, Any] = field(default_factory=dict)
     confirmation_required: bool = False
     examples: list[str] = field(default_factory=list)
@@ -45,6 +46,7 @@ class IntentDefinition:
             "source_file": self.source_file,
             "version": self.conductor_version,
         }
+    conductor_version: int = 1
 
 
 def _validate(entry: dict[str, Any], filename: str) -> None:
@@ -65,6 +67,13 @@ def _validate(entry: dict[str, Any], filename: str) -> None:
         except re.error as exc:
             raise IntentError(
                 f"'{entry['id']}' in {filename}: invalid regex '{pattern}': {exc}"
+            ) from exc
+    for raw in entry.get("negative_patterns", []):
+        try:
+            re.compile(raw if isinstance(raw, str) else raw.get("pattern", ""))
+        except (re.error, TypeError) as exc:
+            raise IntentError(
+                f"'{entry['id']}' in {filename}: invalid negative pattern: {exc}"
             ) from exc
 
 
@@ -117,6 +126,7 @@ class IntentRegistry:
             description=entry.get("description", ""),
             permission_level=int(entry.get("permission_level", 0)),
             patterns=self._compile_patterns(entry.get("patterns", []), intent_id, filename),
+            negative_patterns=self._compile_negatives(entry, filename),
             slots=entry.get("slots", {}),
             confirmation_required=bool(entry.get("confirmation_required", False)),
             examples=list(entry.get("examples", [])),
@@ -129,25 +139,47 @@ class IntentRegistry:
         log.debug("registered intent %s", intent_id)
 
     @staticmethod
+    def _compile_negatives(entry: dict[str, Any], filename: str) -> list[re.Pattern]:
+        return [
+            re.compile(raw if isinstance(raw, str) else raw.get("pattern", ""))
+            for raw in entry.get("negative_patterns", [])
+        ]
+
+    @staticmethod
     def _compile_patterns(
         raw: list, intent_id: str, filename: str
     ) -> list[tuple[re.Pattern, list[str], int]]:
-        """Compile pattern entries into (regex, slot_names, weight) tuples."""
+        """Compile pattern entries into (regex, slot_names, weight) tuples.
+
+        Supports two syntaxes:
+          - named capture groups:  "(?P<percent>\\w+)"
+          - brace placeholders:    "set brightness to {percent} percent"
+            which compile to named groups, so slot extraction is uniform.
+        """
         compiled = []
         for entry in raw:
+            pattern_text = entry if isinstance(entry, str) else entry.get("pattern", "")
+            if not isinstance(pattern_text, str):
+                raise IntentError(
+                    f"'{intent_id}' in {filename}: pattern {pattern_text!r} must be a string"
+                )
+            # Brace placeholders -> named capture groups
+            pattern_text = re.sub(
+                r"\{([a-zA-Z_]\w*)\}",
+                r"(?P<\1>.+?)",
+                pattern_text,
+            )
             if isinstance(entry, str):
-                compiled.append((re.compile(entry), [], 1))
+                compiled.append((re.compile(pattern_text), [], 1))
                 continue
             if not isinstance(entry, dict) or "pattern" not in entry:
                 raise IntentError(
                     f"'{intent_id}' in {filename}: pattern entries must be strings "
                     "or {pattern, slots?, weight?} mappings"
                 )
-            names = list(entry.get("slots", (
-                g for g in re.compile(entry["pattern"]).groupindex.keys()
-            )))
+            names = list(entry.get("slots", tuple(re.compile(pattern_text).groupindex.keys())))
             weight = int(entry.get("weight", 1))
-            compiled.append((re.compile(entry["pattern"]), names, weight))
+            compiled.append((re.compile(pattern_text), names, weight))
         return compiled
 
     def get(self, intent_id: str) -> IntentDefinition:
