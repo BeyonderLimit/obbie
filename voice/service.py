@@ -21,6 +21,7 @@ class VoiceService:
         stt_cmd = getattr(voice, "stt_engine", "whisper-cli") if voice else "whisper-cli"
         tts_cmd = getattr(voice, "tts_engine", "piper") if voice else "piper"
         self.mode = getattr(getattr(settings, "assistant", None), "startup_mode", "text")
+        self.activation = getattr(voice, "activation", "ptt") if voice else "ptt"
         self.stt = SpeechToText(command=stt_cmd)
         self.tts = TextToSpeech(command=tts_cmd)
         self.playback = PlaybackManager()

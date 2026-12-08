@@ -1,7 +1,8 @@
 """Simple energy-based voice activity detection (optional).
 
 This is a lightweight fallback VAD for basic recording boundaries. It does not
-require ML deps. Wake-word support is intentionally not implemented here.
+require ML deps. M7 uses push-to-talk (PTT) activation by default to save
+memory overhead; wake-word support is intentionally not implemented.
 """
 from __future__ import annotations
 

@@ -78,12 +78,21 @@ class VoiceConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     enabled: bool = False
+    activation: str = "ptt"  # ptt preferred to avoid wake-word memory overhead
     wake_word_enabled: bool = False
     stt_engine: str = "whisper-cli"
     tts_engine: str = "piper"
     voice: str = "en_US-amy-low"
     input_device: str | None = None
     output_device: str | None = None
+
+    @field_validator("activation")
+    @classmethod
+    def _activation(cls, v: str) -> str:
+        allowed = {"ptt", "wake_word", "manual"}
+        if v not in allowed:
+            raise ValueError(f"voice.activation must be one of {sorted(allowed)}")
+        return v
 
 
 class LoggingConfig(BaseModel):
