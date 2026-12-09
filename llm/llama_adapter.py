@@ -50,15 +50,15 @@ class LlamaAdapter:
             f"- {i['id']}: {i.get('description','')}" for i in allowed_intents[:60]
         )
         prompt = (
-            "You are a classifier for a local assistant. "
-            "Choose the best intent for the user text.\n"
-            "Return ONLY JSON with keys: intent, slots, confidence, needs_clarification.\n"
-            "intent must be one of the allowed intent ids or null.\n"
-            "slots must be an object.\n"
-            "confidence must be a number between 0 and 1.\n"
-            "needs_clarification must be boolean.\n\n"
+            "Classify the user text into one allowed intent. "
+            "Return ONLY one JSON object.\n"
+            "Keys: intent (string id or null), slots (object), "
+            "confidence (0-1 number), needs_clarification (boolean).\n"
+            "Pick the closest matching intent when possible; use null only if none fit.\n"
+            "Example: {\"intent\":\"clock.time\",\"slots\":{},\"confidence\":0.95,\"needs_clarification\":false}\n\n"
             f"Allowed intents:\n{intents_desc}\n\n"
-            f"User text: {text}\n\nJSON:"
+            f"User text: {text}\n"
+            "JSON:"
         )
         raw = await self._run_prompt(prompt, timeout=timeout)
         if raw is None:
@@ -84,6 +84,8 @@ class LlamaAdapter:
                 prompt,
                 "--temp",
                 "0",
+                "--no-display-prompt",
+                "--single-turn",
             ]
             # Some llama-cli builds use different flags; keep failure safe.
             proc = await asyncio.create_subprocess_exec(
@@ -121,7 +123,27 @@ class LlamaAdapter:
             return json.loads(text)
         except Exception:
             pass
-        # find first JSON object
+        # collect candidate JSON objects; prefer ones that look like a classification.
+        candidates: list[Any] = []
+        decoder = json.JSONDecoder()
+        i = 0
+        while i < len(text):
+            if text[i] != "{":
+                i += 1
+                continue
+            try:
+                obj, end = decoder.raw_decode(text, i)
+                candidates.append(obj)
+                i = end
+            except Exception:
+                i += 1
+        for obj in reversed(candidates):
+            if isinstance(obj, dict) and "intent" in obj and "confidence" in obj:
+                return obj
+        for obj in reversed(candidates):
+            if isinstance(obj, dict):
+                return obj
+        # fallback: first { to last }
         start = text.find("{")
         end = text.rfind("}")
         if start != -1 and end != -1 and end > start:

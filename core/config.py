@@ -171,8 +171,8 @@ def load_settings(path: str | Path | None = None) -> Settings:
 
 
 def resolve_path(specified: str) -> Path:
-    """Resolve a configured relative path against the project root."""
-    p = Path(specified)
+    """Resolve a configured path; supports ~ and relative-to-project paths."""
+    p = Path(os.path.expanduser(specified))
     return p if p.is_absolute() else ROOT / p
 
 

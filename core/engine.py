@@ -117,7 +117,17 @@ class ObbieEngine:
 
         # Optional intelligence (M6): deterministic routing remains primary.
         desired = self.settings.desired_features or {}
-        if desired.get("semantic_routing", False):
+        runtime = self.settings.runtime or {}
+        semantic_enabled = bool(
+            desired.get("semantic_routing", False)
+            or runtime.get("enable_semantic_routing", False)
+        )
+        llm_enabled = bool(
+            desired.get("llm", False)
+            or desired.get("local_llm", False)
+            or runtime.get("enable_llm", False)
+        )
+        if semantic_enabled:
             try:
                 from intelligence.embedding_service import EmbeddingService
                 from intelligence.semantic_router import SemanticRouter
@@ -126,7 +136,7 @@ class ObbieEngine:
             except Exception as exc:
                 log.warning("Semantic router unavailable: %s", exc)
                 self.semantic_router = None
-        if desired.get("llm", False):
+        if llm_enabled:
             try:
                 from llm.llama_adapter import LlamaAdapter
 

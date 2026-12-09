@@ -57,7 +57,16 @@ class ModelManager:
         )
 
     def _availability(self) -> tuple[bool, str]:
-        if not self.settings.desired_features.get("llm", True):
+        desired = self.settings.desired_features or {}
+        runtime = self.settings.runtime or {}
+        enabled = bool(
+            desired.get("llm", False)
+            or desired.get("local_llm", False)
+            or runtime.get("enable_llm", False)
+            # default-on when not explicitly configured (backward compat)
+            or (not desired and not runtime)
+        )
+        if not enabled:
             return False, "LLM disabled by settings"
         if shutil.which(self.engine) is None:
             return False, f"{self.engine} not found on PATH"

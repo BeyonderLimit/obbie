@@ -11,6 +11,7 @@ from llm.model_manager import ModelManager
 
 def test_model_manager_unavailable_when_missing(tmp_path):
     settings = load_settings()
+    settings.desired_features["llm"] = True
     settings.llm.model = str(tmp_path / "missing.gguf")
     settings.llm.engine = "definitely-not-a-real-binary"
     mm = ModelManager(settings)
@@ -103,3 +104,17 @@ def test_engine_llm_cannot_execute_unknown_intent(monkeypatch):
     result = asyncio.run(run())
     assert result["success"] is False
     assert result["intent"] in (None, "NO_MATCH")
+
+def test_extract_json_prefers_classification_object():
+    from llm.llama_adapter import LlamaAdapter
+    text = 'noise {"foo":1} more {"intent":"clock.time","slots":{},"confidence":0.9,"needs_clarification":false} tail'
+    obj = LlamaAdapter._extract_json(text)
+    assert obj["intent"] == "clock.time"
+    assert obj["confidence"] == 0.9
+
+
+def test_extract_json_handles_prompt_echo():
+    from llm.llama_adapter import LlamaAdapter
+    text = 'Example: {"intent":"clock.time","slots":{},"confidence":0.95,"needs_clarification":false}\nResult: {"intent":"system.status","slots":{},"confidence":0.8,"needs_clarification":false}'
+    obj = LlamaAdapter._extract_json(text)
+    assert obj["intent"] == "system.status"

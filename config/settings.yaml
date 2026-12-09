@@ -24,8 +24,8 @@ desired_features:
   external_services: false
 
 llm:
-  engine: llama-cli
-  model: assets/models/assistant.gguf
+  engine: /usr/local/bin/llama-cli
+  model: ~/models/llama-3.2-1b-q4_k_m.gguf
   context_size: 1024
   max_tokens: 128
   idle_timeout: 300

@@ -49,9 +49,32 @@ You: ten minutes
 ## Milestones
 
 Implementation follows `Obbie-implementation.md` (M0–M9); architecture is in
-`Obbie-tech-spec.md`. Completed: M0–M5. Remaining: M6 (optional semantic
-routing + local LLM via `llama-cli`), M7 (Whisper.cpp/Piper voice), M8
-(proactive engine), M9 (packaging/release).
+`Obbie-tech-spec.md`. Completed: M0–M5. M6 optional intelligence is wired
+(semantic/LLM fallback via `llama-cli`, off by default; deterministic routing
+remains primary). M7 voice scaffolding is started (Whisper.cpp/Piper adapters,
+PTT-first activation, optional). Remaining: M8 (proactive engine), M9
+(packaging/release).
+
+## Optional local LLM (M6)
+
+Deterministic routing is always primary. To enable the optional LLM fallback
+(classification only; validated JSON; no permission bypass):
+
+1. Install/build `llama-cli` (llama.cpp) and place a GGUF model locally.
+2. Set in `config/settings.yaml`:
+
+```yaml
+desired_features:
+  local_llm: true
+runtime:
+  enable_llm: true
+llm:
+  engine: /usr/local/bin/llama-cli   # or a PATH name
+  model: ~/models/llama-3.2-1b-q4_k_m.gguf
+```
+
+If the model/binary is missing or output is invalid, Obbie falls back safely to
+the normal "didn't recognize" response.
 
 ## Optional system tools (laptop controls)
 
